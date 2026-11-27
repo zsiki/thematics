@@ -22,15 +22,14 @@
  ***************************************************************************/
 """
 import os
-import platform
 import configparser
-from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, Qt
+from qgis.PyQt.QtCore import QSettings, QTranslator, QCoreApplication, QProcess, Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QMessageBox, QDockWidget
 from qgis.gui import QgsMapCanvas
 #from qgis._3d import Qgs3DMapCanvas
 
-from qgis.core import QgsApplication, QgsProject, QgsVectorLayer, QgsRasterLayer, QgsLayerTreeLayer
+from qgis.core import QgsProject, QgsVectorLayer, QgsRasterLayer, QgsLayerTreeLayer, QgsMessageLog
 # Initialize Qt resources from file resources.py
 from .resources import *
 
@@ -38,6 +37,7 @@ from .resources import *
 from .thematics_dockwidget import ThematicsDockWidget
 
 DEFAULT_CONFIG = "L:/xxii/thematics.cfg"
+
 
 class Thematics:
     """QGIS Plugin Implementation."""
@@ -62,7 +62,7 @@ class Thematics:
         except Exception:
             locale = "hu"
         locale_path = os.path.join(self.plugin_dir, 'i18n',
-            '{}.qm'.format(locale))
+                                   '{}.qm'.format(locale))
 
         if os.path.exists(locale_path):
             self.translator = QTranslator()
@@ -81,21 +81,19 @@ class Thematics:
             self.projects, self.layers, self.side = self.config(DEFAULT_CONFIG)
         else:
             self.projects, self.layers, self.side = self.config(os.path.join(self.plugin_dir, "default.cfg"))
-        # open the panel
-        #self.run()
 
     def config(self, path):
         """ load and parse config file """
         parser = configparser.ConfigParser()
         if not os.path.exists(path):
             QMessageBox.warning(None, self.tr("Missing file"),
-                self.tr("Config file not found: {}").format(path))
+                                self.tr("Config file not found: {}").format(path))
             return ({}, {}, "left")
         try:
             parser.read(path)
         except Exception:
             QMessageBox.warning(None, self.tr("Error in file"),
-                self.tr("Config file is not valid: {}").format(path))
+                                self.tr("Config file is not valid: {}").format(path))
             return ({}, {}, "left")
         projects = {}
         layers = {}
@@ -110,7 +108,7 @@ class Thematics:
             elif section == "projects":
                 for key in parser[section]:
                     # join is wrong on windows \\ inserted while provider returns path with /
-                    projects[key] = base_dir+'/'+parser[section][key]
+                    projects[key] = base_dir + '/' + parser[section][key]
             elif section.startswith('layer_group'):
                 layers[parser[section]['name']] = []
                 for key in parser[section]:
@@ -122,7 +120,7 @@ class Thematics:
                         else:
                             # local raster/vector layer
                             # join is wrong on windows \\ inserted while provider returns path with /
-                            layers[parser[section]['name']].append(base_dir+'/'+parser[section][key])
+                            layers[parser[section]['name']].append(base_dir + '/' + parser[section][key])
         return projects, layers, side
 
     # noinspection PyMethodMayBeStatic
@@ -140,47 +138,45 @@ class Thematics:
         # noinspection PyTypeChecker,PyArgumentList,PyCallByClass
         return QCoreApplication.translate('Thematics', message)
 
-
     def add_action(self, icon_path, text, callback, enabled_flag=True,
         add_to_menu=True, add_to_toolbar=True, status_tip=None,
         whats_this=None, parent=None):
         """Add a toolbar icon to the toolbar.
-
-        :param icon_path: Path to the icon for this action. Can be a resource
+            :param icon_path: Path to the icon for this action. Can be a resource
             path (e.g. ':/plugins/foo/bar.png') or a normal file system path.
-        :type icon_path: str
+            :type icon_path: str
 
-        :param text: Text that should be shown in menu items for this action.
-        :type text: str
+            :param text: Text that should be shown in menu items for this action.
+            :type text: str
 
-        :param callback: Function to be called when the action is triggered.
-        :type callback: function
+            :param callback: Function to be called when the action is triggered.
+            :type callback: function
 
-        :param enabled_flag: A flag indicating if the action should be enabled
+            :param enabled_flag: A flag indicating if the action should be enabled
             by default. Defaults to True.
-        :type enabled_flag: bool
+            :type enabled_flag: bool
 
-        :param add_to_menu: Flag indicating whether the action should also
+            :param add_to_menu: Flag indicating whether the action should also
             be added to the menu. Defaults to True.
-        :type add_to_menu: bool
+            :type add_to_menu: bool
 
-        :param add_to_toolbar: Flag indicating whether the action should also
+            :param add_to_toolbar: Flag indicating whether the action should also
             be added to the toolbar. Defaults to True.
-        :type add_to_toolbar: bool
+            :type add_to_toolbar: bool
 
-        :param status_tip: Optional text to show in a popup when mouse pointer
+            :param status_tip: Optional text to show in a popup when mouse pointer
             hovers over the action.
-        :type status_tip: str
+            :type status_tip: str
 
-        :param parent: Parent widget for the new action. Defaults None.
-        :type parent: QWidget
+            :param parent: Parent widget for the new action. Defaults None.
+            :type parent: QWidget
 
-        :param whats_this: Optional text to show in the status bar when the
+            :param whats_this: Optional text to show in the status bar when the
             mouse pointer hovers over the action.
 
-        :returns: The action that was created. Note that the action is also
+            :returns: The action that was created. Note that the action is also
             added to self.actions list.
-        :rtype: QAction
+            :rtype: QAction
         """
 
         icon = QIcon(icon_path)
@@ -239,8 +235,10 @@ class Thematics:
             self.iface.removeToolBarIcon(action)
             try:
                 self.dockwidget.close()
-            except Exception:
-                pass
+            except (RuntimeError, AttributeError, TypeError):
+                QgsMessageLog.logMessage("Dock widget already closed",
+                                         "Thematics",
+                                         level=Qgis.MessageLevel.Info)
             self.dockwidget = None
 
     #--------------------------------------------------------------------------
@@ -268,9 +266,9 @@ class Thematics:
 
             # show the dockwidget
             if self.side == "right":
-                self.iface.addDockWidget(Qt.RightDockWidgetArea, self.dockwidget)
+                self.iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dockwidget)
             else:
-                self.iface.addDockWidget(Qt.LeftDockWidgetArea, self.dockwidget)
+                self.iface.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.dockwidget)
             self.dockwidget.show()
 
     def new_config(self, f):
@@ -296,22 +294,18 @@ class Thematics:
         if len(pname) > 0:
             # get extent of actual view
             cext = self.iface.mapCanvas().extent()
-            sext = "--extent {},{},{},{}".format(cext.xMinimum(),
+            sext = "{},{},{},{}".format(cext.xMinimum(),
                 cext.yMinimum(), cext.xMaximum(), cext.yMaximum())
         else:
-            #sext = ""
             sext = []
         if newwin:
-            qgis_exe = QgsApplication.instance().applicationFilePath()
-            if platform.system() == "Windows":
-                code = os.system('"{}" --project {} {}'.format(qgis_exe,
-                    self.projects[name], sext))
-            else: # add execute in background
-                code = os.system('{} --project {} {} &'.format(qgis_exe,
-                    self.projects[name], sext))
-            if code != 0:
+            qgis_exe = QCoreApplication.applicationFilePath()
+            succ = QProcess.startDetached(qgis_exe,
+                                          ["--project", self.projects[name],
+                                           "--extent", sext])
+            if not succ:
                 QMessageBox.warning(None, self.tr("Project"),
-                    self.tr("Cannot start qgis: {}").format(code))
+                    self.tr("Cannot start qgis"))
         else:
             # close 2D map views
             mw = self.iface.mainWindow()

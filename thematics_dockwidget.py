@@ -24,19 +24,20 @@
 
 import os
 
-from qgis.PyQt import QtGui, QtWidgets, uic
+from qgis.PyQt import QtWidgets, uic
 from qgis.PyQt.QtCore import pyqtSignal
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(
     os.path.dirname(__file__), 'thematics_dockwidget_base.ui'))
 
-class ThematicsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
 
+class ThematicsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
+    """ docwidget for projects and layers """
     closingPlugin = pyqtSignal()
 
     def __init__(self, plugin, parent=None):
         """Constructor."""
-        super(ThematicsDockWidget, self).__init__(parent)
+        super().__init__(parent)
         self.setupUi(self)
         self.plugin = plugin    # for call backs if button pressed
         self.project_button.clicked.connect(self.project)
@@ -73,5 +74,6 @@ class ThematicsDockWidget(QtWidgets.QDockWidget, FORM_CLASS):
         self.plugin.new_config(f)
 
     def closeEvent(self, event):
+        """ handling close """
         self.closingPlugin.emit()
         event.accept()
