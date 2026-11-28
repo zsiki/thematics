@@ -29,7 +29,7 @@ from qgis.PyQt.QtWidgets import QAction, QMessageBox, QDockWidget
 from qgis.gui import QgsMapCanvas
 #from qgis._3d import Qgs3DMapCanvas
 
-from qgis.core import QgsProject, QgsVectorLayer, QgsRasterLayer, QgsLayerTreeLayer, QgsMessageLog
+from qgis.core import QgsProject, QgsVectorLayer, QgsRasterLayer, QgsLayerTreeLayer, QgsMessageLog, Qgis
 # Initialize Qt resources from file resources.py
 from .resources import *
 
